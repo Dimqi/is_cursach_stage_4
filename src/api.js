@@ -59,8 +59,8 @@ export function useResource(path) {
 export const labels = {
   DRAFT: 'Черновик', REGISTRATION: 'Регистрация', ONGOING: 'Идёт', FINISHED: 'Завершён', CANCELLED: 'Отменён',
   PENDING: 'Ожидает', APPROVED: 'Одобрена', REJECTED: 'Отклонена', SCHEDULED: 'Запланирован', LIVE: 'В эфире',
-  NOT_PLAYED: 'Не сыграна', INTERRUPTED: 'Прервана', SINGLE_ELIMINATION: 'Один вылет',
-  DOUBLE_ELIMINATION: 'Два вылета', ROUND_ROBIN: 'Круговая система', SWISS: 'Швейцарская система',
+  NOT_PLAYED: 'Не сыграна', INTERRUPTED: 'Прервана', SINGLE_ELIMINATION: 'Single Elimination',
+  DOUBLE_ELIMINATION: 'Double Elimination', ROUND_ROBIN: 'Круговая система', SWISS: 'Швейцарская система',
   TEAM: 'Команды', SOLO: 'Соло', TECH_LOSS: 'Техническое поражение', CANCEL: 'Отмена и перенос',
   DISQUALIFICATION: 'Дисквалификация', WAITING: 'Ожидаем результат FACEIT', IMPORTED: 'Импортировано',
   NO_RESULT: 'FACEIT ещё не предоставил счёт', MULTI_GAME_MATCH: 'Укажите FACEIT ID отдельной игры',

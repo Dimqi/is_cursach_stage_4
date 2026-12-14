@@ -135,6 +135,7 @@ select { text-overflow: ellipsis; }
 details summary { cursor: pointer; color: var(--accent); font-weight: 650; }
 details[open] > :not(summary) { margin-top: 12px; }
 .event-heading { display: grid; gap: 14px; padding: clamp(19px, 4vw, 42px); background: linear-gradient(130deg,#28213e,#191825); overflow-wrap: anywhere; }
+.tournament-schedule, .tournament-schedule dd { margin: 0; }
 .regulations { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rounds { display: flex; align-items: stretch; gap: 12px; overflow: auto; padding: 2px 2px 12px; }
 .round { min-width: 205px; flex: 1 0 205px; }

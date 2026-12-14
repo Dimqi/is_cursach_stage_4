@@ -64,7 +64,7 @@ export function TournamentEditor({edit = false}) {
         </div>
         <Field label="Регламент"><textarea name="regulations" required maxLength={100000} rows={5} defaultValue={item.regulations}/></Field>
         <p className="muted">Часовой пояс турнира: {options.data?.timeZone || 'по настройкам сервера'}</p>
-        <div className="form-grid">{[['regStartDate', 'Начало регистрации'], ['regEndDate', 'Конец регистрации'], ['startDate', 'Начало турнира'], ['endDate', 'Конец турнира']].map(([key, title]) =>
+        <div className="form-grid">{[['regStartDate', 'Плановое начало регистрации'], ['regEndDate', 'Плановое окончание регистрации'], ['startDate', 'Плановое начало турнира'], ['endDate', 'Плановое окончание турнира']].map(([key, title]) =>
           <Field key={key} label={title} type="datetime-local" name={key} defaultValue={item[key]?.slice(0, 16)} required/>)}</div>
       </ActionForm>
     </div>}</Resource>;
@@ -83,12 +83,32 @@ export function Tournament({account}) {
     return <div className="stack sections">
       <Link to="/" className="back">← Все турниры</Link>
       <section className="panel event-heading"><div className="row wrap">{statusBadge(item.status)}<span className="muted">{item.sportName} · {label(item.participationType)}</span></div>
-        <h1>{item.title}</h1><div className="row wrap muted"><CalendarDays size={17}/>{date(item.startDate)}<UsersRound size={17}/>{item.approvedParticipants} / {item.maxParticipants}<GitFork size={17}/>{label(item.format)}</div>
+        <h1>{item.title}</h1>
+        <div className="row wrap muted">
+          <UsersRound size={17}/>{item.approvedParticipants} / {item.maxParticipants}
+          <GitFork size={17}/><span>Формат · {label(item.format)}</span>
+        </div>
       </section>
       <Tabs tabs={tabs} value={tab} onChange={setTab}/>
       {tab === 'about' && <div className="profile-grid">
-        <section className="panel stack"><h2>Регламент</h2><p className="regulations">{item.regulations}</p></section>
-        <section className="panel stack"><h2>Участие</h2><p className="muted">Организатор: {item.organizerName}</p><p className="muted">Заявки до {date(item.regEndDate)}</p>
+        <div className="stack">
+          <section className="panel stack">
+            <h2>Расписание</h2>
+            <dl className="list tournament-schedule">
+              {[
+                ['Начало регистрации', item.regStartDate],
+                ['Конец регистрации', item.regEndDate],
+                ['Начало основной стадии', item.startDate],
+                ['Конец основной стадии', item.endDate],
+              ].map(([label, value]) => <div className="list-row" key={label}>
+                <dt className="muted">{label}</dt>
+                <dd><time dateTime={value}>{date(value)}</time></dd>
+              </div>)}
+            </dl>
+          </section>
+          <section className="panel stack"><h2>Регламент</h2><p className="regulations">{item.regulations}</p></section>
+        </div>
+        <section className="panel stack"><h2>Участие</h2><p className="muted">Организатор: {item.organizerName}</p>
           {account ? <Entry key={String(account.id)} item={item} account={account} onChange={source.refresh}/> : item.registrationOpen && <Link to="/login" state={{from: base}} className="button primary">Войти и подать заявку</Link>}
           {!item.registrationOpen && <p className="muted">Регистрация закрыта.</p>}
         </section>
