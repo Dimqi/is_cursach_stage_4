@@ -69,7 +69,7 @@ export function MatchPage() {
           <div className="score-value">{match.score1 ?? '–'}<span>:</span>{match.score2 ?? '–'}</div>
           <h1>{name(match.participant2Id)}</h1>
         </div>
-        <div className="row wrap score-meta"><span>Матч №{match.id} · Раунд {match.roundNumber} · BO{match.bestOf}</span><span>{date(match.startDate)}</span></div>
+        <div className="row wrap score-meta"><span>Матч №{match.id} · Раунд {match.roundNumber} · BO{match.bestOf}</span></div>
         {match.winnerId && <strong className="row winner"><Trophy size={17}/> {name(match.winnerId)}</strong>}
         {match.technicalDecision && <Notice>{label(match.technicalDecision)}</Notice>}
       </section>
@@ -142,19 +142,20 @@ function Game({game, match, path, canManage, supportsFaceit, confirmation, names
 }
 
 function ProtocolForm({path, match, name, refresh}) {
-  const [eventType, setType] = useState('CANCEL');
   if (match.status === 'FINISHED' || match.bye || !match.participant1Id || !match.participant2Id) return null;
   return <details>
     <summary>Оформить решение</summary>
     <ActionForm submit="Сохранить протокол" run={async body => {
       if (!window.confirm('Применить техническое решение?')) return;
       await api(path + '/protocols', {method: 'POST', body: {
-        ...body, participantId: Number(body.participantId) || null, newStartDate: body.newStartDate || null,
+        ...body, participantId: Number(body.participantId),
       }}); refresh();
     }}>
-      <Field label="Решение"><select name="eventType" value={eventType} onChange={event => setType(event.target.value)}>{['CANCEL','TECH_LOSS','DISQUALIFICATION'].map(value => <option key={value} value={value}>{label(value)}</option>)}</select></Field>
-      {eventType === 'CANCEL' ? <Field label="Новое время матча" type="datetime-local" name="newStartDate" required/> :
-        <Field label="К кому применяется"><select name="participantId" required>{[match.participant1Id, match.participant2Id].map(id => <option key={id} value={id}>{name(id)}</option>)}</select></Field>}
+      <Field label="Решение"><select name="eventType" defaultValue="" required>
+        <option value="" disabled>Выберите решение</option>
+        {['TECH_LOSS', 'DISQUALIFICATION'].map(value => <option key={value} value={value}>{label(value)}</option>)}
+      </select></Field>
+      <Field label="К кому применяется"><select name="participantId" required>{[match.participant1Id, match.participant2Id].map(id => <option key={id} value={id}>{name(id)}</option>)}</select></Field>
       <Field label="Причина"><textarea name="description" rows={3} required/></Field>
     </ActionForm>
   </details>;
