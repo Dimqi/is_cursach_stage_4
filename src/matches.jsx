@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {Link, useParams} from 'react-router-dom';
 import {Client} from '@stomp/stompjs';
 import {Radio, Trophy} from 'lucide-react';
@@ -45,10 +45,20 @@ export function MatchPage() {
   const sports = useResource(canManage ? '/sports' : null);
   const supportsFaceit = sports.data?.some(sport => sport.id === tournament.data?.sportId && sport.supportsFaceit === true) ?? false;
   const protocols = useResource(canManage ? path + '/protocols' : null);
-  const connected = useMatchUpdates(id, matchId, source.refresh);
+  const hasLinkedGame = source.data?.games?.some(game => game.faceitId && ['PENDING', 'LIVE'].includes(game.status));
+  const confirmationPath = canManage && supportsFaceit && hasLinkedGame ? path + '/faceit/confirmations' : null;
+  const {data: confirmations, refresh: refreshConfirmations} = useResource(confirmationPath);
+  const {refresh: refreshMatch} = source;
+  const refreshOnUpdate = useCallback(() => {refreshMatch(); refreshConfirmations();}, [refreshMatch, refreshConfirmations]);
+  const connected = useMatchUpdates(id, matchId, refreshOnUpdate);
+  useEffect(() => {
+    if (!confirmationPath || connected) return;
+    const timer = window.setInterval(refreshConfirmations, 10000);
+    return () => window.clearInterval(timer);
+  }, [confirmationPath, connected, refreshConfirmations]);
   const names = new Map(bracket.data?.participants?.map(item => [item.applicationId, item.name]));
   const name = id => names.get(id) || '—';
-  function refresh() {source.refresh(); protocols.refresh();}
+  function refresh() {refreshOnUpdate(); protocols.refresh();}
   return <div className="stack sections">
     <Link to={base} className="back">← К турниру</Link>
     <Resource source={source}>{match => <div className="stack sections">
@@ -68,7 +78,7 @@ export function MatchPage() {
       <section className="stack"><h2>Игры серии</h2>
         {!match.games?.length && <Empty>Игры пока не назначены.</Empty>}
         {match.games?.map(game => <Game key={game.id} game={game} match={match} path={path}
-          canManage={canManage} supportsFaceit={supportsFaceit} names={names} refresh={refresh}/>)}
+          canManage={canManage} supportsFaceit={supportsFaceit} confirmation={confirmations?.[game.gameNumber]} names={names} refresh={refresh}/>)}
       </section>
       {canManage && <section className="panel stack"><h2>Протоколы и технические решения</h2>
         <ProtocolForm path={path} match={match} name={name} refresh={refresh}/>
@@ -80,20 +90,32 @@ export function MatchPage() {
   </div>;
 }
 
-function Game({game, match, path, canManage, supportsFaceit, names, refresh}) {
+function Game({game, match, path, canManage, supportsFaceit, confirmation, names, refresh}) {
   const [importResult, setImportResult] = useState(null);
   const endpoint = path + '/games/' + game.gameNumber;
   const active = canManage && match.status === 'LIVE' && ['LIVE', 'PENDING'].includes(game.status);
+  const needsConfirmation = canManage && supportsFaceit && confirmation && confirmation.faceitId === game.faceitId &&
+    ['SCHEDULED', 'LIVE'].includes(match.status) && ['PENDING', 'LIVE'].includes(game.status);
 
   async function importGame(body) {
     const result = await api(endpoint + '/faceit/import', {method: 'POST', body});
     setImportResult(result);
-    if (result.status === 'IMPORTED') refresh();
+    if (result.status === 'IMPORTED' || result.status === 'NEEDS_SIDE_CONFIRMATION') refresh();
   }
 
   return <article className="panel stack">
     <div className="row between wrap"><div className="row wrap"><h3>Игра {game.gameNumber}</h3><Badge value={game.status}>{label(game.status)}</Badge></div><strong className="game-score">{game.score1 ?? '–'} : {game.score2 ?? '–'}</strong></div>
     {game.faceitId && <p className="muted">FACEIT ID: {game.faceitId}</p>}
+    {needsConfirmation && <ActionForm key={confirmation.faceitId} submit="Подтвердить стороны"
+      run={body => importGame({...body, faceitId: confirmation.faceitId})}>
+      <Notice>FACEIT вернул счёт. Подтвердите стороны, чтобы записать результат.</Notice>
+      <Field label={'Какая сторона FACEIT соответствует ' + (confirmation.participant1Name || 'первому участнику') + '?'}>
+        <select name="participant1Side" defaultValue="" required>
+          <option value="" disabled>Выберите сторону</option>
+          {confirmation.sides.map(side => <option key={side.key} value={side.key}>{side.name} · {side.score ?? '–'}</option>)}
+        </select>
+      </Field>
+    </ActionForm>}
     {active && <div className="form-grid">
       <div className="stack">
         {game.status === 'PENDING' && <ActionForm submit="Начать игру" run={async () => {await api(endpoint + '/start', {method: 'POST'}); refresh();}}/>}
@@ -112,11 +134,8 @@ function Game({game, match, path, canManage, supportsFaceit, names, refresh}) {
         {!game.faceitId && <ActionForm submit="Привязать для автоимпорта" run={async body => {
           await api(endpoint + '/faceit', {method: 'PUT', body: {faceitId: body.faceitId.trim()}}); refresh();
         }}><Field label="FACEIT ID для привязки" name="faceitId" required/></ActionForm>}
-        {importResult?.status === 'NEEDS_SIDE_CONFIRMATION' ? <ActionForm submit="Подтвердить стороны" run={body => importGame({...body, faceitId: importResult.faceitId})}>
-          <Field label={'Какая сторона FACEIT соответствует ' + (names.get(match.participant1Id) || 'первому участнику') + '?'}>
-            <select name="participant1Side" required>{importResult.sides.map(side => <option key={side.key} value={side.key}>{side.name} · {side.score ?? '–'}</option>)}</select>
-          </Field>
-        </ActionForm> : <Notice>{label(importResult?.status)}</Notice>}
+        {importResult?.faceitId === game.faceitId && importResult?.status !== 'NEEDS_SIDE_CONFIRMATION' &&
+          <Notice>{label(importResult?.status)}</Notice>}
       </details>}
     </div>}
   </article>;
