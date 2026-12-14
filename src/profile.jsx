@@ -77,6 +77,7 @@ export function Profile({account, reloadAccount, teamsOnly = false}) {
   const [page, setPage] = useState(0);
   const source = useResource(teamsOnly ? '/profile/teams' : '/profile/' + tab + (tab === 'teams' ? '' : '?page=' + page));
   const active = teamsOnly ? 'teams' : tab;
+  const fullName = [account.name, account.surname].filter(Boolean).join(' ');
 
   return <div className="stack sections">
     {!teamsOnly && <>
@@ -84,16 +85,22 @@ export function Profile({account, reloadAccount, teamsOnly = false}) {
       <section className="profile-grid">
         <Resource source={stats}>{profile => <div className="panel stack">
           <div className="row profile-summary"><span className="avatar large">{account.avatarUrl ? <img src={account.avatarUrl} alt="Аватар"/> : account.username[0].toUpperCase()}</span>
-            <div><h2>{account.username}</h2><p className="muted">{account.email || 'Вход через VK ID'}</p></div></div>
+            <div><h2>{account.username}</h2>
+              {fullName && <p>{fullName}</p>}
+              <p className="muted">{account.email || 'Вход через VK ID'}</p></div></div>
           <div className="stat-grid"><div><Trophy size={18}/><strong>{profile.playedTournaments}</strong><span>Сыграно</span></div><div><UsersRound size={18}/><strong>{profile.organizedTournaments}</strong><span>Организовано</span></div></div>
           {account.vkLinked ? <span className="muted">VK ID привязан</span> : <VkButton link onResult={reloadAccount}/>}
         </div>}</Resource>
         <div className="panel stack"><h2>Настройки профиля</h2>
-          <ActionForm key={account.username} submit="Сохранить никнейм" run={async body => {
+          <ActionForm key={account.username} submit="Сохранить профиль" success="Профиль сохранён." run={async body => {
             await api('/profile', {method: 'PUT', body: {...body, avatarUrl: account.avatarUrl}});
             await reloadAccount();
           }}>
             <Field label="Никнейм" name="username" defaultValue={account.username} required maxLength={255}/>
+            <div className="form-grid">
+              <Field label="Имя" name="name" autoComplete="given-name" defaultValue={account.name ?? ''} maxLength={255}/>
+              <Field label="Фамилия" name="surname" autoComplete="family-name" defaultValue={account.surname ?? ''} maxLength={255}/>
+            </div>
           </ActionForm>
           <AvatarUpload reloadAccount={reloadAccount}/>
         </div>
@@ -104,13 +111,13 @@ export function Profile({account, reloadAccount, teamsOnly = false}) {
     {active === 'teams' && <details className="panel">
       <summary>Создать команду</summary>
       <ActionForm submit="Создать" success="Команда создана." run={async (body, _, form) => {
-        const membersId = body.membersId.split(/[\s,]+/).filter(Boolean).map(Number);
-        await api('/teams', {method: 'POST', body: {name: body.name, tag: body.tag || null, membersId}});
+        const memberUsernames = body.memberUsernames.split(/\r?\n/).filter(username => username.trim());
+        await api('/teams', {method: 'POST', body: {name: body.name, tag: body.tag || null, memberUsernames}});
         form.reset();
         source.refresh();
       }}>
         <Field label="Название" name="name" required maxLength={255}/><Field label="Тег" name="tag" minLength={2} maxLength={10}/>
-        <Field label="ID участников через запятую" name="membersId" pattern="[0-9, ]*"/>
+        <Field label="Никнеймы участников, по одному на строку"><textarea name="memberUsernames" rows={3}/></Field>
       </ActionForm>
     </details>}
     <Resource source={source}>{data => {
