@@ -123,19 +123,17 @@ function Game({game, match, path, canManage, supportsFaceit, names, refresh}) {
 }
 
 function ProtocolForm({path, match, name, refresh}) {
-  const [eventType, setType] = useState('CANCEL');
-  if (match.status === 'FINISHED' || match.bye || !match.participant1Id || !match.participant2Id) return null;
+  if ((match.status !== 'SCHEDULED' && match.status !== 'LIVE') || match.bye || !match.participant1Id || !match.participant2Id) return null;
   return <details>
     <summary>Оформить решение</summary>
     <ActionForm submit="Сохранить протокол" run={async body => {
       if (!window.confirm('Применить техническое решение?')) return;
       await api(path + '/protocols', {method: 'POST', body: {
-        ...body, participantId: Number(body.participantId) || null, newStartDate: body.newStartDate || null,
+        ...body, participantId: Number(body.participantId),
       }}); refresh();
     }}>
-      <Field label="Решение"><select name="eventType" value={eventType} onChange={event => setType(event.target.value)}>{['CANCEL','TECH_LOSS','DISQUALIFICATION'].map(value => <option key={value} value={value}>{label(value)}</option>)}</select></Field>
-      {eventType === 'CANCEL' ? <Field label="Новое время матча" type="datetime-local" name="newStartDate" required/> :
-        <Field label="К кому применяется"><select name="participantId" required>{[match.participant1Id, match.participant2Id].map(id => <option key={id} value={id}>{name(id)}</option>)}</select></Field>}
+      <Field label="Решение"><select name="eventType">{['TECH_LOSS', 'DISQUALIFICATION'].map(value => <option key={value} value={value}>{label(value)}</option>)}</select></Field>
+      <Field label="К кому применяется"><select name="participantId" required>{[match.participant1Id, match.participant2Id].map(id => <option key={id} value={id}>{name(id)}</option>)}</select></Field>
       <Field label="Причина"><textarea name="description" rows={3} required/></Field>
     </ActionForm>
   </details>;
