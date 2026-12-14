@@ -142,7 +142,7 @@ function Game({game, match, path, canManage, supportsFaceit, confirmation, names
 }
 
 function ProtocolForm({path, match, name, refresh}) {
-  if (match.status === 'FINISHED' || match.bye || !match.participant1Id || !match.participant2Id) return null;
+  if ((match.status !== 'SCHEDULED' && match.status !== 'LIVE') || match.bye || !match.participant1Id || !match.participant2Id) return null;
   return <details>
     <summary>Оформить решение</summary>
     <ActionForm submit="Сохранить протокол" run={async body => {
