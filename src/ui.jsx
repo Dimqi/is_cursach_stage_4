@@ -36,7 +36,7 @@ export function Password({label = 'Пароль', autoComplete = 'current-passwo
   </span></label>;
 }
 
-export function ActionForm({run, children, submit, className = '', success = ''}) {
+export function ActionForm({run, children, submit, submitDisabled = false, className = '', success = ''}) {
   const [state, setState] = useState({busy: false, error: '', done: false});
   async function onSubmit(event) {
     event.preventDefault();
@@ -53,7 +53,7 @@ export function ActionForm({run, children, submit, className = '', success = ''}
   return <form className={'stack ' + className} onSubmit={onSubmit}>
     <fieldset disabled={state.busy} className="stack">
       {children}
-      <button type="submit">{state.busy ? 'Подождите…' : submit}</button>
+      <button type="submit" disabled={submitDisabled}>{state.busy ? 'Подождите…' : submit}</button>
     </fieldset>
     <Notice error>{state.error}</Notice>
     <Notice>{state.done && success}</Notice>

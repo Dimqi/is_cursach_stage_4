@@ -1,9 +1,67 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Camera, Trophy, UsersRound} from 'lucide-react';
 import {api, date, label, useResource} from './api';
-import {ActionForm, Badge, Empty, Field, Pager, Resource, Tabs} from './ui';
+import {ActionForm, Badge, Empty, Field, Notice, Pager, Resource, Tabs} from './ui';
 import {VkButton} from './auth';
+
+const avatarFileLimitMb = 5;
+const avatarFileLimit = avatarFileLimitMb * 1024 * 1024;
+const avatarSideLimit = 4096;
+
+function AvatarUpload({reloadAccount}) {
+  const [file, setFile] = useState(null);
+  const [checked, setChecked] = useState(null);
+
+  useEffect(() => {
+    if (!file || file.size === 0 || file.size > avatarFileLimit) return;
+
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      if (Math.max(image.naturalWidth, image.naturalHeight) > avatarSideLimit) {
+        setChecked({file, error: 'Длина каждой стороны должна быть не больше 4096 пикселей.'});
+      } else {
+        setChecked({file, url});
+      }
+    };
+    image.onerror = () => setChecked({file, error: 'Не удалось прочитать изображение. Выберите JPEG или PNG.'});
+    image.src = url;
+
+    return () => {
+      image.onload = null;
+      image.onerror = null;
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
+  const preview = checked?.file === file ? checked : null;
+  const sizeError = file?.size === 0
+    ? 'Файл пуст.'
+    : file?.size > avatarFileLimit ? `Размер изображения превышает ${avatarFileLimitMb} МБ.` : '';
+
+  return <ActionForm submit="Загрузить аватар" submitDisabled={!preview?.url}
+    success={!file ? 'Аватар обновлён.' : ''} run={async (_, formData, form) => {
+      await api('/profile/avatar', {method: 'POST', body: formData});
+      form.reset();
+      setFile(null);
+      setChecked(null);
+      await reloadAccount();
+    }}>
+    <Field label={<span className="row"><Camera size={16}/> Выбрать изображение</span>}
+      type="file" name="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required
+      aria-describedby="avatar-upload-limits" onChange={event => {
+        setChecked(null);
+        setFile(event.currentTarget.files[0] ?? null);
+      }}/>
+    <p id="avatar-upload-limits" className="muted">JPEG или PNG, до {avatarFileLimitMb} МБ. Стороны до 4096 пикселей.</p>
+    <Notice error>{sizeError || preview?.error}</Notice>
+    {preview?.url && <div className="row avatar-preview">
+      <span className="avatar large"><img src={preview.url} alt="Предпросмотр нового аватара"/></span>
+      <div><strong>Предпросмотр</strong><p className="muted">{file.name}</p></div>
+    </div>}
+  </ActionForm>;
+}
 
 export function ApplicationRow({item, children}) {
   return <div className="list-row">
@@ -37,13 +95,7 @@ export function Profile({account, reloadAccount, teamsOnly = false}) {
           }}>
             <Field label="Никнейм" name="username" defaultValue={account.username} required maxLength={255}/>
           </ActionForm>
-          <ActionForm submit="Загрузить аватар" success="Аватар обновлён." run={async (_, formData, form) => {
-            await api('/profile/avatar', {method: 'POST', body: formData});
-            form.reset();
-            await reloadAccount();
-          }}>
-            <Field label={<span className="row"><Camera size={16}/> Выбрать изображение</span>} type="file" name="file" accept="image/jpeg,image/png" required/>
-          </ActionForm>
+          <AvatarUpload reloadAccount={reloadAccount}/>
         </div>
       </section>
       <Tabs value={tab} onChange={value => {setTab(value); setPage(0);}} tabs={[[ 'applications', 'Мои заявки' ], [ 'teams', 'Команды' ], [ 'matches', 'Матчи' ], [ 'results', 'Результаты' ]]}/>
