@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useId, useState} from 'react';
 import {ChevronLeft, ChevronRight, Eye, EyeOff, Inbox} from 'lucide-react';
 
 export function Notice({children, error = false}) {
@@ -28,12 +28,20 @@ export function Field({label, children, ...props}) {
   return <label className="field">{label}{children || <input {...props}/>}</label>;
 }
 
+const passwordPattern = String.raw`(?=.*\p{Uppercase})(?=.*\p{Nd})(?=.*[\p{P}\p{S}]).{8,}`;
+const passwordHint = 'Минимум 8 символов, включая заглавную букву, цифру и спецсимвол.';
+
 export function Password({label = 'Пароль', autoComplete = 'current-password'}) {
   const [visible, setVisible] = useState(false);
+  const hintId = useId();
+
   return <label className="field">{label}<span className="password">
-    <input required name="password" maxLength={72} type={visible ? 'text' : 'password'} autoComplete={autoComplete}/>
+    <input required name="password" maxLength={72} type={visible ? 'text' : 'password'} autoComplete={autoComplete}
+      pattern={passwordPattern}
+      title={passwordHint}
+      aria-describedby={hintId}/>
     <button type="button" className="icon-btn" aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
-  </span></label>;
+  </span><span id={hintId} className="muted">{passwordHint}</span></label>;
 }
 
 export function ActionForm({run, children, submit, submitDisabled = false, className = '', success = ''}) {

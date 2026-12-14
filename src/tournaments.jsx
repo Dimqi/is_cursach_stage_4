@@ -119,9 +119,7 @@ export function Tournament({account}) {
       {tab === 'referees' && item.organizer && <Referees base={base}/>}
       {tab === 'manage' && item.organizer && <section className="panel stack"><h2>Управление турниром</h2>
         {item.canEdit && <Link className="button secondary" to={base + '/edit'}>Редактировать параметры</Link>}
-        <ActionForm submit="Изменить статус" run={async body => {await api(base + '/status', {method: 'PATCH', body}); source.refresh();}}>
-          <Field label="Статус"><select key={item.status} name="status" defaultValue={item.status}>{[...new Set([item.status, ...statuses])].map(value => <option key={value} value={value}>{label(value)}</option>)}</select></Field>
-        </ActionForm>
+        <TournamentStatusForm key={item.status} base={base} onChange={source.refresh}/>
         {item.status === 'DRAFT' && <ActionForm submit="Удалить черновик" run={async () => {
           if (!window.confirm('Удалить этот турнир?')) return;
           await api(base, {method: 'DELETE'}); navigate('/organizer');
@@ -129,6 +127,35 @@ export function Tournament({account}) {
       </section>}
     </div>;
   }}</Resource>;
+}
+
+function TournamentStatusForm({base, onChange}) {
+  const path = base + '/status';
+  const transitions = useResource(path);
+  const [submitted, setSubmitted] = useState(false);
+
+  return <Resource source={transitions}>{available => available.length ? (
+    <ActionForm submit="Изменить статус" submitDisabled={submitted || transitions.loading}
+      run={async body => {
+        try {
+          await api(path, {method: 'PATCH', body});
+        } catch (error) {
+          transitions.refresh();
+          throw error;
+        }
+        setSubmitted(true);
+        onChange();
+      }}>
+      <Field label="Новый статус">
+        <select key={available.join()} name="status" defaultValue="" required>
+          <option value="" disabled>Выберите новый статус</option>
+          {available.map(value => <option key={value} value={value}>{label(value)}</option>)}
+        </select>
+      </Field>
+    </ActionForm>
+  ) : (
+    <p className="muted">У турнира больше нет доступных переходов.</p>
+  )}</Resource>;
 }
 
 function Entry({item, account, onChange}) {
