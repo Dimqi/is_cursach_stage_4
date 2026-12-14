@@ -159,7 +159,10 @@ export function AuthPage({account, signIn}) {
         <h2>{{login: 'Войти в аккаунт', register: 'Создать аккаунт', reset: 'Восстановить пароль', resend: 'Подтверждение почты'}[mode]}</h2>
         <ActionForm key={mode} submit={{login: 'Войти', register: 'Зарегистрироваться', reset: 'Отправить ссылку', resend: 'Отправить повторно'}[mode]}
           success={{register: 'Проверьте почту и подтвердите регистрацию.', reset: 'Если аккаунт существует, письмо со ссылкой отправлено.', resend: 'Если подтверждение требуется, письмо отправлено.'}[mode]}
-          run={async body => {
+          run={async ({passwordConfirmation, ...body}) => {
+            if (mode === 'register' && passwordConfirmation !== body.password) {
+              throw new Error('Пароли не совпадают.');
+            }
             const route = {login: '/login', register: '/register', reset: '/password-reset/request', resend: '/resend-verification'}[mode];
             const result = await api('/auth' + route, {method: 'POST', body, anonymous: true});
             if (mode === 'login') await enter(result);
@@ -167,10 +170,13 @@ export function AuthPage({account, signIn}) {
           {mode === 'register' && <Field label="Никнейм" name="username" autoComplete="nickname" maxLength={255} required/>}
           <Field label="Email" name="email" type="email" autoComplete="email" maxLength={255} required/>
           {(mode === 'login' || mode === 'register') && <Password autoComplete={mode === 'login' ? 'current-password' : 'new-password'}/>}
+          {mode === 'register' && <Password label="Повторите пароль" autoComplete="new-password" confirmation/>}
         </ActionForm>
         <div className="row wrap">
-          <button className="text-button" onClick={() => setMode(mode === 'reset' ? 'login' : 'reset')}>{mode === 'reset' ? 'Ко входу' : 'Забыли пароль?'}</button>
-          <button className="text-button" onClick={() => setMode(mode === 'resend' ? 'login' : 'resend')}>{mode === 'resend' ? 'Ко входу' : 'Повторить письмо'}</button>
+          <button className="text-button" onClick={() => setMode(mode === 'reset' ? 'login' : 'reset')}>
+            {mode === 'reset' ? 'Ко входу' : mode === 'resend' ? 'К восстановлению пароля' : 'Забыли пароль?'}
+          </button>
+          {mode === 'reset' && <button className="text-button" onClick={() => setMode('resend')}>Повторить письмо</button>}
         </div>
         {mode === 'login' && <VkButton onResult={handleVk}/>}
       </>}

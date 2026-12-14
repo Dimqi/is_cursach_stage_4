@@ -39,19 +39,46 @@ export function Catalog({account, mine = false}) {
   </div>;
 }
 
+const tournamentDateFields = [
+  ['regStartDate', 'Плановое начало регистрации'],
+  ['regEndDate', 'Плановое окончание регистрации'],
+  ['startDate', 'Плановое начало турнира'],
+  ['endDate', 'Плановое окончание турнира'],
+];
+
+function tournamentDateTime(value, timeZone) {
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+  const {year, month, day, hour, minute, second} = Object.fromEntries(
+    formatter.formatToParts(value).map(({type, value}) => [type, value]),
+  );
+  return `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+}
+
 export function TournamentEditor({edit = false}) {
   const {id} = useParams();
   const tournaments = useResource(edit ? '/tournaments/' + id : null);
   const sports = useResource('/sports');
   const options = useResource('/tournaments/options');
   const navigate = useNavigate();
-  function form(item) {
+  function form(item, timeZone) {
+    const nextMinute = new Date((Math.floor(Date.now() / 60_000) + 1) * 60_000);
+    const minDateTime = tournamentDateTime(nextMinute, timeZone).slice(0, 16);
+
     return <Resource source={sports}>{rows => <div className="panel stack">
       <ActionForm submit={edit ? 'Сохранить' : 'Создать черновик'} run={async body => {
         const toDate = value => value.length === 16 ? value + ':00' : value;
+        const dates = Object.fromEntries(tournamentDateFields.map(([key]) => [key, toDate(body[key])]));
+        const now = tournamentDateTime(new Date(), timeZone);
+        const invalidDate = tournamentDateFields.find(([key]) => dates[key] <= now);
+        if (invalidDate) {
+          throw new Error(`Укажите будущую дату для поля «${invalidDate[1]}».`);
+        }
+
         const result = await api('/tournaments' + (edit ? '/' + id : ''), {method: edit ? 'PUT' : 'POST',
-          body: {...body, sportId: Number(body.sportId), maxParticipants: Number(body.maxParticipants),
-            regStartDate: toDate(body.regStartDate), regEndDate: toDate(body.regEndDate), startDate: toDate(body.startDate), endDate: toDate(body.endDate)},
+          body: {...body, ...dates, sportId: Number(body.sportId), maxParticipants: Number(body.maxParticipants)},
         });
         navigate('/tournaments/' + result.id);
       }}>
@@ -63,13 +90,19 @@ export function TournamentEditor({edit = false}) {
           <Field label="Лимит участников" type="number" min="2" name="maxParticipants" defaultValue={item.maxParticipants || 8} required/>
         </div>
         <Field label="Регламент"><textarea name="regulations" required maxLength={100000} rows={5} defaultValue={item.regulations}/></Field>
-        <p className="muted">Часовой пояс турнира: {options.data?.timeZone || 'по настройкам сервера'}</p>
-        <div className="form-grid">{[['regStartDate', 'Плановое начало регистрации'], ['regEndDate', 'Плановое окончание регистрации'], ['startDate', 'Плановое начало турнира'], ['endDate', 'Плановое окончание турнира']].map(([key, title]) =>
-          <Field key={key} label={title} type="datetime-local" name={key} defaultValue={item[key]?.slice(0, 16)} required/>)}</div>
+        <p className="muted">Даты указаны в часовом поясе {timeZone}.</p>
+        <div className="form-grid">{tournamentDateFields.map(([key, title]) =>
+          <Field key={key} label={title} type="datetime-local" name={key}
+            min={minDateTime} defaultValue={item[key]?.slice(0, 16)} required/>)}</div>
       </ActionForm>
     </div>}</Resource>;
   }
-  return <div className="stack narrow"><h1>{edit ? 'Редактировать турнир' : 'Создать турнир'}</h1>{edit ? <Resource source={tournaments}>{form}</Resource> : form({})}</div>;
+  return <div className="stack narrow">
+    <h1>{edit ? 'Редактировать турнир' : 'Создать турнир'}</h1>
+    <Resource source={options}>{({timeZone}) => edit
+      ? <Resource source={tournaments}>{item => form(item, timeZone)}</Resource>
+      : form({}, timeZone)}</Resource>
+  </div>;
 }
 
 export function Tournament({account}) {
