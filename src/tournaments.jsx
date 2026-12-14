@@ -202,11 +202,12 @@ function TournamentStatusForm({base, onChange}) {
 function Entry({item, account, onChange}) {
   const base = '/tournaments/' + item.id;
   const entries = useResource(base + '/applications/mine');
-  const teams = useResource(item.registrationOpen && item.participationType === 'TEAM' ? '/teams/mine' : null);
+  const teams = useResource(item.canApply && item.participationType === 'TEAM' ? '/teams/mine' : null);
   const eligible = teams.data?.filter(team => team.captainId === account.id && team.memberCount === item.teamSize) || [];
   const refresh = () => {entries.refresh(); onChange();};
   return <>
-    {item.registrationOpen && (item.participationType === 'SOLO' || eligible.length > 0) &&
+    {item.registrationOpen && !item.canApply && <p className="muted">Организатор и судьи не могут участвовать в своём турнире.</p>}
+    {item.canApply && (item.participationType === 'SOLO' || eligible.length > 0) &&
       <ActionForm submit="Подать заявку" run={async body => {
         await api('/applications', {method: 'POST', body: {tournamentId: item.id, teamId: body.teamId ? Number(body.teamId) : null, regulationsAccepted: body.regulationsAccepted === 'on'}});
         refresh();
@@ -214,7 +215,7 @@ function Entry({item, account, onChange}) {
         {item.participationType === 'TEAM' && <Field label="Команда"><select name="teamId" required>{eligible.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></Field>}
         <label className="row"><input type="checkbox" name="regulationsAccepted" required/> Принимаю регламент</label>
       </ActionForm>}
-    {item.registrationOpen && item.participationType === 'TEAM' && teams.data && !eligible.length &&
+    {item.canApply && item.participationType === 'TEAM' && teams.data && !eligible.length &&
       <Link to="/teams">Для заявки нужна команда из {item.teamSize} чел., в которой вы капитан.</Link>}
     <Resource source={entries}>{data => data.content.map(item => <ApplicationRow key={item.id} item={item}>{item.canWithdraw &&
       <ActionForm submit="Отозвать" run={async () => {await api('/applications/' + item.id, {method: 'DELETE'}); refresh();}}/>}</ApplicationRow>)}</Resource>

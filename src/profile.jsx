@@ -65,7 +65,7 @@ function AvatarUpload({reloadAccount}) {
 
 export function ApplicationRow({item, children}) {
   return <div className="list-row">
-    <div><strong>{item.teamName || item.participantName || 'Заявка №' + item.id}</strong><div className="muted"><Link to={'/tournaments/' + item.tournamentId}>Турнир №{item.tournamentId}</Link> · {date(item.creationDate)}</div></div>
+    <div><strong>{item.teamName || item.participantName || 'Заявка №' + item.id}</strong><div className="muted"><Link to={'/tournaments/' + item.tournamentId}>{item.tournamentTitle || 'Турнир'}</Link> · {date(item.creationDate)}</div></div>
     <Badge value={item.status}>{label(item.status)}</Badge>
     {children}
   </div>;
