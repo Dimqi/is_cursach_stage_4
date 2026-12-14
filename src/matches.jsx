@@ -41,6 +41,9 @@ export function MatchPage() {
   const source = useResource(path);
   const bracket = useResource(base + '/bracket');
   const canManage = Boolean(bracket.data?.canManageMatches);
+  const tournament = useResource(canManage ? base : null);
+  const sports = useResource(canManage ? '/sports' : null);
+  const supportsFaceit = sports.data?.some(sport => sport.id === tournament.data?.sportId && sport.supportsFaceit === true) ?? false;
   const protocols = useResource(canManage ? path + '/protocols' : null);
   const connected = useMatchUpdates(id, matchId, source.refresh);
   const names = new Map(bracket.data?.participants?.map(item => [item.applicationId, item.name]));
@@ -64,7 +67,8 @@ export function MatchPage() {
         <ActionForm submit="Начать матч" run={async () => {await api(path + '/start', {method: 'POST'}); refresh();}}/>}
       <section className="stack"><h2>Игры серии</h2>
         {!match.games?.length && <Empty>Игры пока не назначены.</Empty>}
-        {match.games?.map(game => <Game key={game.id} game={game} match={match} path={path} canManage={canManage} names={names} refresh={refresh}/>)}
+        {match.games?.map(game => <Game key={game.id} game={game} match={match} path={path}
+          canManage={canManage} supportsFaceit={supportsFaceit} names={names} refresh={refresh}/>)}
       </section>
       {canManage && <section className="panel stack"><h2>Протоколы и технические решения</h2>
         <ProtocolForm path={path} match={match} name={name} refresh={refresh}/>
@@ -76,7 +80,7 @@ export function MatchPage() {
   </div>;
 }
 
-function Game({game, match, path, canManage, names, refresh}) {
+function Game({game, match, path, canManage, supportsFaceit, names, refresh}) {
   const [importResult, setImportResult] = useState(null);
   const endpoint = path + '/games/' + game.gameNumber;
   const active = canManage && match.status === 'LIVE' && ['LIVE', 'PENDING'].includes(game.status);
@@ -100,7 +104,7 @@ function Game({game, match, path, canManage, names, refresh}) {
           <Field label={names.get(match.participant2Id) || 'Сторона 2'} name="score2" type="number" min="0" required/>
         </div></ActionForm>}
       </div>
-      <details>
+      {supportsFaceit && <details>
         <summary>Импорт FACEIT</summary>
         <ActionForm submit="Загрузить результат" run={body => importGame({faceitId: body.faceitId.trim() || null})}>
           <Field label="FACEIT ID игры" name="faceitId" defaultValue={game.faceitId || ''} required={!game.faceitId}/>
@@ -113,7 +117,7 @@ function Game({game, match, path, canManage, names, refresh}) {
             <select name="participant1Side" required>{importResult.sides.map(side => <option key={side.key} value={side.key}>{side.name} · {side.score ?? '–'}</option>)}</select>
           </Field>
         </ActionForm> : <Notice>{label(importResult?.status)}</Notice>}
-      </details>
+      </details>}
     </div>}
   </article>;
 }

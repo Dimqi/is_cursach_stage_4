@@ -59,13 +59,17 @@ function tournamentDateTime(value, timeZone) {
 
 export function TournamentEditor({edit = false}) {
   const {id} = useParams();
-  const tournaments = useResource(edit ? '/tournaments/' + id : null);
+  const path = '/tournaments' + (edit ? '/' + id : '');
+  const tournaments = useResource(edit ? path : null);
+  const [participation, setParticipation] = useState(null);
   const sports = useResource('/sports');
   const options = useResource('/tournaments/options');
   const navigate = useNavigate();
   function form(item, timeZone) {
     const nextMinute = new Date((Math.floor(Date.now() / 60_000) + 1) * 60_000);
     const minDateTime = tournamentDateTime(nextMinute, timeZone).slice(0, 16);
+    const participationType = participation?.path === path ? participation.type : (item.participationType ?? 'SOLO');
+    const teamTournament = participationType === 'TEAM';
 
     return <Resource source={sports}>{rows => <div className="panel stack">
       <ActionForm submit={edit ? 'Сохранить' : 'Создать черновик'} run={async body => {
@@ -77,8 +81,9 @@ export function TournamentEditor({edit = false}) {
           throw new Error(`Укажите будущую дату для поля «${invalidDate[1]}».`);
         }
 
-        const result = await api('/tournaments' + (edit ? '/' + id : ''), {method: edit ? 'PUT' : 'POST',
-          body: {...body, ...dates, sportId: Number(body.sportId), maxParticipants: Number(body.maxParticipants)},
+        const result = await api(path, {method: edit ? 'PUT' : 'POST',
+          body: {...body, ...dates, sportId: Number(body.sportId), maxParticipants: Number(body.maxParticipants),
+            teamSize: teamTournament ? Number(body.teamSize) : null},
         });
         navigate('/tournaments/' + result.id);
       }}>
@@ -86,8 +91,10 @@ export function TournamentEditor({edit = false}) {
         <div className="form-grid">
           <Field label="Дисциплина"><select name="sportId" defaultValue={item.sportId || ''} required><option value="" disabled>Выберите дисциплину</option>{rows.map(sport => <option value={sport.id} key={sport.id}>{sport.name}</option>)}</select></Field>
           <Field label="Формат"><select name="format" defaultValue={item.format}>{formats.map(value => <option key={value} value={value}>{label(value)}</option>)}</select></Field>
-          <Field label="Участие"><select name="participationType" defaultValue={item.participationType}><option value="SOLO">Соло</option><option value="TEAM">Команды</option></select></Field>
-          <Field label="Лимит участников" type="number" min="2" name="maxParticipants" defaultValue={item.maxParticipants || 8} required/>
+          <Field label="Участие"><select name="participationType" value={participationType}
+            onChange={event => setParticipation({path, type: event.target.value})}><option value="SOLO">Соло</option><option value="TEAM">Команды</option></select></Field>
+          <Field label={teamTournament ? 'Лимит команд' : 'Лимит участников'} type="number" min="2" name="maxParticipants" defaultValue={item.maxParticipants || 8} required/>
+          {teamTournament && <Field label="Размер команды, включая капитана" type="number" min="2" name="teamSize" defaultValue={item.teamSize ?? ''} required/>}
         </div>
         <Field label="Регламент"><textarea name="regulations" required maxLength={100000} rows={5} defaultValue={item.regulations}/></Field>
         <p className="muted">Даты указаны в часовом поясе {timeZone}.</p>
@@ -120,6 +127,7 @@ export function Tournament({account}) {
         <div className="row wrap muted">
           <UsersRound size={17}/>{item.approvedParticipants} / {item.maxParticipants}
           <GitFork size={17}/><span>Формат · {label(item.format)}</span>
+          {item.participationType === 'TEAM' && <span>Размер команды · {item.teamSize} чел.</span>}
         </div>
       </section>
       <Tabs tabs={tabs} value={tab} onChange={setTab}/>
@@ -195,7 +203,7 @@ function Entry({item, account, onChange}) {
   const base = '/tournaments/' + item.id;
   const entries = useResource(base + '/applications/mine');
   const teams = useResource(item.registrationOpen && item.participationType === 'TEAM' ? '/teams/mine' : null);
-  const eligible = teams.data?.filter(team => team.captainId === account.id) || [];
+  const eligible = teams.data?.filter(team => team.captainId === account.id && team.memberCount === item.teamSize) || [];
   const refresh = () => {entries.refresh(); onChange();};
   return <>
     {item.registrationOpen && (item.participationType === 'SOLO' || eligible.length > 0) &&
@@ -206,7 +214,8 @@ function Entry({item, account, onChange}) {
         {item.participationType === 'TEAM' && <Field label="Команда"><select name="teamId" required>{eligible.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></Field>}
         <label className="row"><input type="checkbox" name="regulationsAccepted" required/> Принимаю регламент</label>
       </ActionForm>}
-    {item.registrationOpen && item.participationType === 'TEAM' && teams.data && !eligible.length && <Link to="/teams">Для заявки нужна команда, где вы капитан.</Link>}
+    {item.registrationOpen && item.participationType === 'TEAM' && teams.data && !eligible.length &&
+      <Link to="/teams">Для заявки нужна команда из {item.teamSize} чел., в которой вы капитан.</Link>}
     <Resource source={entries}>{data => data.content.map(item => <ApplicationRow key={item.id} item={item}>{item.canWithdraw &&
       <ActionForm submit="Отозвать" run={async () => {await api('/applications/' + item.id, {method: 'DELETE'}); refresh();}}/>}</ApplicationRow>)}</Resource>
   </>;
